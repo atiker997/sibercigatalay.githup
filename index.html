@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>ATALAY — DOCHX ULTRA MATRIX</title>
+
+<style>
+*{margin:0;padding:0;user-select:none}
+body{
+  background:#000;
+  font-family:'JetBrains Mono',monospace;
+  color:#0f0;
+  overflow:hidden;
+}
+canvas{position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:-1}
+
+/* LOGIN */
+#loginBar{
+  position:fixed;top:0;left:0;width:100%;
+  background:#000;border-bottom:2px solid #0f0;
+  display:flex;justify-content:center;gap:6px;padding:6px;z-index:9999
+}
+#loginBar input{
+  width:110px;padding:4px;background:#000;color:#0f0;
+  border:1px solid #0f0;border-radius:4px;font-size:12px
+}
+#loginBar button{
+  padding:4px 10px;background:#0f0;color:#000;border:none;
+  border-radius:4px;font-weight:bold;font-size:12px;cursor:pointer
+}
+
+/* MENÜ */
+nav{
+  display:none;position:fixed;top:32px;left:0;width:100%;
+  padding:8px 0;display:flex;justify-content:center;gap:10px;
+  background:#000;border-bottom:2px solid #0f0;z-index:9990
+}
+nav a{
+  color:#0f0;border:1px solid #0f0;padding:6px 10px;
+  border-radius:5px;text-decoration:none;font-size:13px;font-weight:bold
+}
+nav a:hover{background:#0f0;color:#000;box-shadow:0 0 15px #0f0}
+
+/* SAYFALAR */
+.page,#home{
+  position:absolute;top:90px;width:100%;
+  display:none;text-align:center;color:#9dff9d;padding-top:20px
+}
+
+/* PANEL BÖLGELERİ */
+#terminal,#logBox,#scanOut,#aiBox,#destekMessages{
+  background:#000d;border:2px solid #0f0;width:80%;margin:auto;
+  color:#0f0;padding:14px;white-space:pre-wrap;overflow-y:auto;height:300px;
+  text-align:left;font-size:13px;
+}
+#cmd,#ip{
+  width:60%;margin-top:10px;background:#000;border:2px solid #0f0;
+  color:#0f0;padding:8px;border-radius:3px;font-weight:bold
+}
+textarea,input{
+  background:#000;border:2px solid #0f0;color:#0f0;
+  padding:6px;border-radius:3px;font-weight:bold
+}
+
+/* TABLO */
+#memberTable{width:85%;margin:auto;color:#0f0;border-collapse:collapse;font-size:12px}
+#memberTable td,#memberTable th{
+  border-bottom:1px solid #0f064;padding:6px;text-align:left
+}
+#memberTable th{color:#9dff9d}
+
+/* ULTRA EFFECT ELEMENTS */
+#flashShock{
+  position:fixed;top:0;left:0;width:100vw;height:100vh;
+  pointer-events:none;z-index:998;opacity:0;
+}
+#explosion{
+  position:fixed;top:50%;left:50%;
+  transform:translate(-50%,-50%) scale(0);
+  border-radius:50%;width:40px;height:40px;
+  background:radial-gradient(circle,#0f0,#002);
+  opacity:0;z-index:999;
+}
+#spiralCanvas{
+  position:fixed;top:0;left:0;width:100vw;height:100vh;
+  pointer-events:none;z-index:997;opacity:0;
+}
+#battleGlow{
+  position:fixed;top:0;left:0;width:100vw;height:100vh;
+  background:rgba(255,0,0,0.07);
+  pointer-events:none;opacity:0;z-index:996;
+}
+
+/* EKRAN TITREME */
+.shake{
+  animation:shakeAnim 0.25s linear 1;
+}
+@keyframes shakeAnim{
+  0%{transform:translate(0,0)}
+  20%{transform:translate(-4px,2px)}
+  40%{transform:translate(4px,-2px)}
+  60%{transform:translate(-3px,3px)}
+  80%{transform:translate(3px,-3px)}
+  100%{transform:translate(0,0)}
+}
+
+/* YEŞİL PATLAMA */
+.boom{
+  animation:boomAnim 0.45s ease-out 1;
+}
+@keyframes boomAnim{
+  0%{transform:translate(-50%,-50%) scale(0.1);opacity:0.9}
+  50%{transform:translate(-50%,-50%) scale(2.5);opacity:0.5}
+  100%{transform:translate(-50%,-50%) scale(4);opacity:0}
+}
+
+/* YÜRÜYEN ADAM CANVAS */
+#warCanvas{
+  position:fixed;bottom:8vh;left:0;width:100vw;height:28vh;
+  pointer-events:none;z-index:995;
+}
+
+/* UYARI METNİ */
+.small-note{font-size:11px;color:#8f8;margin-top:5px}
+
+/* BUTON GENEL */
+button{
+  cursor:pointer;
+}
+</style>
+</head>
+<body>
+
+<canvas id="matrix"></canvas>
+<canvas id="warCanvas"></canvas>
+<canvas id="flashShock"></canvas>
+<canvas id="spiralCanvas"></canvas>
+<div id="explosion"></div>
+<div id="battleGlow"></div>
+
+<!-- LOGIN BAR -->
+<div id="loginBar">
+  <input id="user" placeholder="kullanıcı">
+  <input id="pass" type="password" placeholder="şifre">
+  <button onclick="giris()">GİRİŞ</button>
+</div>
+
+<!-- MENÜ -->
+<nav id="menu">
+  <a onclick="openPage('home')">🏠 ANASAYFA</a>
+  <a onclick="openPage('sim')">⚡ Terminal</a>
+  <a onclick="openPage('log')">📡 Log</a>
+  <a onclick="openPage('map')">🛰 Yerel Harita</a>
+  <a onclick="openPage('global')">🌍 Global</a>
+  <a onclick="openPage('scan')">🕵 IP Tarama</a>
+  <a onclick="openPage('ai')">🧠 Yapay Zeka</a>
+  <a onclick="openPage('destekPanel')">💬 Üyelik & Destek</a>
+</nav>
+
+<!-- ANA SAYFA -->
+<div id="home" style="display:block">
+  <h1 style="color:#0f0;text-shadow:0 0 25px #0f0;font-size:40px;margin-top:120px">
+    ATALAY — DOCHX ULTRA MATRIX SİSTEM
+  </h1>
+  <p style="font-size:18px;color:#8f8;text-shadow:0 0 10px #0f0">
+    Tehditleri avlayan, efektlerle konuşan siber güvenlik altyapısı.
+  </p>
+</div>
+
+<!-- TERMINAL -->
+<div id="sim" class="page">
+  <h1>⚡ Terminal</h1>
+  <div id="terminal">[BOOT] Saldırı simülasyon konsolu başlatıldı...</div>
+  <input id="cmd" placeholder="ddos / sql / bruteforce...">
+</div>
+
+<!-- LOG -->
+<div id="log" class="page">
+  <h1>📡 Log Motoru</h1>
+  <pre id="logBox">[LOG] İzleme başladı...</pre>
+</div>
+
+<!-- YEREL HARİTA -->
+<div id="map" class="page">
+  <h1>🛰 Yerel Ağ Haritası</h1>
+  <canvas id="mapCanvas" width="600" height="350" style="border:2px solid #0f0"></canvas>
+</div>
+
+<!-- GLOBAL -->
+<div id="global" class="page">
+  <h1>🌍 Global Saldırı Hatları</h1>
+  <canvas id="worldMap" width="650" height="420" style="border:2px solid #0f0"></canvas>
+  <pre id="globalLog">[GLOBAL] Dünya çapında izleme başladı...</pre>
+</div>
+
+<!-- IP TARAYICI -->
+<div id="scan" class="page">
+  <h1>🕵 IP Tarama Paneli</h1>
+  <input id="ip" placeholder="Hedef IP adresi">
+  <pre id="scanOut"></pre>
+</div>
+
+<!-- AI PANEL -->
+<div id="ai" class="page">
+  <h1>🧠 Yapay Zeka Güvenlik Durumu</h1>
+  <div id="aiBox">AI motoru dinlemede...</div>
+</div>
+
+<!-- ÜYELİK & DESTEK PANELİ -->
+<div id="destekPanel" class="page">
+  <h1>📩 Üyelik & Müşteri Destek</h1>
+
+  <h3>👤 Üyelik Oluştur</h3>
+  <input id="regUser" placeholder="Kullanıcı Adı">
+  <input id="regPass" type="password" placeholder="Şifre">
+  <input id="regTel" placeholder="Telefon">
+  <input id="regMail" placeholder="Gmail">
+  <input id="regTG" placeholder="Telegram">
+  <button onclick="registerMember()">Üye Ekle</button>
+  <p class="small-note">🔒 Bilgileriniz asla üçüncü taraflarla paylaşılmaz, gizli tutulur.</p>
+
+  <br>
+  <table id="memberTable">
+    <thead>
+      <tr>
+        <th>Kullanıcı</th><th>Telefon</th><th>Gmail</th><th>Telegram</th>
+      </tr>
+    </thead>
+    <tbody id="memberBody"></tbody>
+  </table>
+
+  <hr style="width:80%;border-color:#0f0;margin:18px auto;">
+
+  <h3>💬 Destek Talebi Oluştur</h3>
+  <input id="tel" placeholder="Telefon">
+  <input id="mail" placeholder="Gmail">
+  <input id="tg" placeholder="Telegram">
+  <textarea id="mesaj" placeholder="Destek mesajı..."></textarea>
+  <button onclick="sendMsg()">Talep Gönder</button>
+
+  <h3 style="margin-top:20px">📂 Gelen Talepler (OKUNMADI / OKUNDU)</h3>
+  <div id="destekMessages"></div>
+
+  <textarea id="replyBox" placeholder="Admin cevabı / canlı sohbet..."></textarea>
+  <button onclick="replyMSG()">Yanıt Gönder</button>
+</div>
+
+<script>
+// ========== GLOBAL STATE ==========
+let isAdmin = false;
+let members = [];
+let tickets = []; // {id, tel, mail, tg, text, read}
+
+// ========== BEEP (Tüm butonlar) ==========
+document.addEventListener("click",e=>{
+  if(e.target.tagName==="BUTTON"){
+    try{
+      const AC = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AC();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type="square";
+      osc.frequency.value=700;
+      gain.gain.value=0.08;
+      osc.connect(gain);gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime+0.06);
+    }catch(err){}
+  }
+});
+
+// ========== LOGIN ==========
+function giris(){
+  if(user.value.toLowerCase()==="atalay" && pass.value==="dochx2025"){
+    isAdmin = true;
+    loginBar.style.display = "none";
+    menu.style.display = "flex";
+  }else{
+    alert("❌ Hatalı kullanıcı adı veya şifre");
+  }
+}
+
+// ========== SAYFA GEÇİŞ ==========
+function openPage(id){
+  // login yoksa sadece home ve destekPanel kullanılsın mı? (burası esnek, admin için kısıtlı)
+  if(!isAdmin && id!=="home" && id!=="destekPanel"){
+    alert("🔐 Bu panel için admin girişi gerekli.");
+    return;
+  }
+  document.querySelectorAll(".page,#home").forEach(e=>e.style.display="none");
+  document.getElementById(id).style.display="block";
+}
+
+// ========== ÜYELİK ==========
+function registerMember(){
+  const u = regUser.value.trim();
+  const pw = regPass.value.trim();
+  const t = regTel.value.trim();
+  const m = regMail.value.trim();
+  const tg = regTG.value.trim();
+  if(!u || !pw){alert("Kullanıcı & şifre zorunlu.");return;}
+  members.push({u,pw,t,m,tg});
+  regUser.value=regPass.value=regTel.value=regMail.value=regTG.value="";
+  renderMembers();
+}
+function renderMembers(){
+  memberBody.innerHTML="";
+  members.forEach(mem=>{
+    memberBody.innerHTML+=
+      <tr><td>${mem.u}</td><td>${mem.t||""}</td><td>${mem.m||""}</td><td>${mem.tg||""}</td></tr>;
+  });
+}
+
+// ========== DESTEK / CANLI SOHBET / OKUNMA DURUMU ==========
+let ticketId = 1;
+function sendMsg(){
+  const telv = tel.value.trim();
+  const mailv= mail.value.trim();
+  const tgv  = tg.value.trim();
+  const text = mesaj.value.trim();
+  if(!text){alert("Mesaj boş olamaz.");return;}
+  const t = {id:ticketId++,tel:telv,mail:mailv,tg:tgv,text,read:false};
+  tickets.push(t);
+  tel.value=mail.value=tg.value=mesaj.value="";
+  renderTickets();
+  triggerUltraEffects();  // A+B+C+D aynı anda
+}
+
+function renderTickets(){
+  destekMessages.innerHTML="";
+  tickets.forEach(t=>{
+    const state = t.read ? "OKUNDU" : "OKUNMADI";
+    const div = document.createElement("div");
+    div.textContent =
+`[#${t.id}] [${state}]
+📞 ${t.tel||"-"} | 📧 ${t.mail||"-"} | 💬 ${t.tg||"-"}
+💭 ${t.text}
+------------------------`;
+    div.style.cursor="pointer";
+    div.onclick=()=>{t.read=!t.read;renderTickets();};
+    destekMessages.appendChild(div);
+  });
+  destekMessages.scrollTop=999999;
+}
+
+function replyMSG(){
+  const txt = replyBox.value.trim();
+  if(!txt)return;
+  destekMessages.innerHTML+=\n🟢 Admin: ${txt}\n;
+  replyBox.value="";
+  destekMessages.scrollTop=999999;
+}
+
+// ========== ULTRA EFFECTS: A+B+C+D ==========
+const flashCtx = flashShock.getContext("2d");
+const spiralCtx = spiralCanvas.getContext("2d");
+
+function triggerUltraEffects(){
+  // A - Yeşil patlama
+  explosion.classList.remove("boom");
+  void explosion.offsetWidth; // reflow
+  explosion.classList.add("boom");
+
+  // B - Yıldırım + titreşim
+  bodyShake();
+  drawLightning();
+
+  // C - Spiral Matrix patlaması
+  spiralBurst();
+
+  // D - Battle mode gözleri
+  battleModeFlash();
+}
+
+function bodyShake(){
+  document.body.classList.remove("shake");
+  void document.body.offsetWidth;
+  document.body.classList.add("shake");
+  setTimeout(()=>document.body.classList.remove("shake"),260);
+}
+
+function drawLightning(){
+  flashShock.style.opacity=1;
+  flashCtx.clearRect(0,0,flashShock.width,flashShock.height);
+  flashCtx.strokeStyle="#ccffcc";
+  flashCtx.lineWidth=2;
+  for(let i=0;i<3;i++){
+    let x = Math.random()*flashShock.width;
+    let y = 0;
+    flashCtx.beginPath();
+    flashCtx.moveTo(x,y);
+    for(let j=0;j<6;j++){
+      x += (Math.random()-0.5)*60;
+      y += flashShock.height/7;
+      flashCtx.lineTo(x,y);
+    }
+    flashCtx.stroke();
+  }
+  setTimeout(()=>{
+    flashShock.style.opacity=0;
+    flashCtx.clearRect(0,0,flashShock.width,flashShock.height);
+  },180);
+}
+
+function spiralBurst(){
+  spiralCanvas.style.opacity=1;
+  spiralCtx.clearRect(0,0,spiralCanvas.width,spiralCanvas.height);
+  const cx = spiralCanvas.width/2;
+  const cy = spiralCanvas.height/2;
+  spiralCtx.strokeStyle="#00ff00";
+  spiralCtx.lineWidth=1;
+  spiralCtx.beginPath();
+  let maxR = Math.min(cx,cy)*0.9;
+  for(let a=0;a<Math.PI*6;a+=0.1){
+    const r = maxR * (a/(Math.PI*6));
+    const x = cx + r*Math.cos(a);
+    const y = cy + r*Math.sin(a);
+    spiralCtx.lineTo(x,y);
+  }
+  spiralCtx.stroke();
+  setTimeout(()=>{
+    spiralCanvas.style.opacity=0;
+    spiralCtx.clearRect(0,0,spiralCanvas.width,spiralCanvas.height);
+  },300);
+}
+
+let battleMode=false;
+function battleModeFlash(){
+  battleMode=true;
+  battleGlow.style.opacity=1;
+  setTimeout(()=>{
+    battleGlow.style.opacity=0;
+    battleMode=false;
+  },600);
+}
+
+// ========== 3D MATRIX + YÜRÜYEN ADAM (KILIÇ + LAPTOP) ==========
+const mCanvas = document.getElementById("matrix");
+const mCtx = mCanvas.getContext("2d");
+mCanvas.width = innerWidth;
+mCanvas.height= innerHeight;
+
+// mouse etkisi
+let mouseX=0.5, mouseY=0.5;
+document.addEventListener("mousemove",e=>{
+  mouseX = e.clientX / innerWidth;
+  mouseY = e.clientY / innerHeight;
+});
+
+const chars = "01<>/{}[]$#&@%+=-".split("");
+
+const layers = [
+  {font:12,speed:0.6,alpha:0.28,cols:180},
+  {font:16,speed:1.2,alpha:0.5, cols:120},
+  {font:20,speed:2.0,alpha:0.9, cols:90}
+];
+layers.forEach(l=>l.drops=new Array(l.cols).fill(1));
+
+// Walker (adam) ASCII - kılıç + laptop
+const humanFrames = [
+[
+"   ███        |====>     [██] ",
+"  █   █       |          [██] ",
+"  █   █                   ██  ",
+"   ███                    ██  ",
+"    █                     ██  ",
+"   █ █                   ███  ",
+"  █   █                 ██ ██ "
+],
+[
+"   ███        |====>     [██] ",
+"  █   █       |          [██] ",
+"  █   █                   ██  ",
+"   ███                    ██  ",
+"    █                    ███  ",
+"   █ █                  ██ ██ ",
+"    █ █                ██  ██ "
+]
+];
+
+const wCanvas = document.getElementById("warCanvas");
+const wCtx = wCanvas.getContext("2d");
+wCanvas.width = innerWidth;
+wCanvas.height= innerHeight*0.28;
+
+let walker = {
+  x:-200,
+  y:wCanvas.height*0.45,
+  frame:0,
+  dir:1,
+  step:5
+};
+
+function drawWalker(){
+  wCtx.clearRect(0,0,wCanvas.width,wCanvas.height);
+  const f = humanFrames[walker.frame];
+  wCtx.font="16px monospace";
+  wCtx.fillStyle = battleMode ? "#ff4444" : "#00ff00";
+  f.forEach((row,i)=>{
+    wCtx.fillText(row,walker.x,walker.y+i*14);
+  });
+  walker.x += walker.step*walker.dir;
+  if(walker.x > wCanvas.width+100){walker.dir=-1;walker.frame=1-walker.frame;}
+  if(walker.x < -260){walker.dir=1;walker.frame=1-walker.frame;}
+}
+
+// matrix loop
+function drawMatrix(){
+  mCtx.fillStyle="rgba(0,0,0,0.16)";
+  mCtx.fillRect(0,0,mCanvas.width,mCanvas.height);
+
+  layers.forEach(layer=>{
+    mCtx.font = layer.font+"px monospace";
+    for(let i=0;i<layer.drops.length;i++){
+      const baseX = i*(mCanvas.width/layer.drops.length);
+      const jitterX = (mouseX-0.5)*8*layer.speed;
+      const x = baseX + jitterX;
+      const y = layer.drops[i]*layer.font;
+
+      mCtx.fillStyle = "rgba(0,255,0,"+layer.alpha+")";
+      const ch = chars[(Math.random()*chars.length)|0];
+      mCtx.fillText(ch,x,y);
+
+      // mouseY artınca hız artar
+      const speedBoost = 0.5 + mouseY*1.5;
+      if(y>mCanvas.height && Math.random()>0.93){
+        layer.drops[i]=0;
+      }
+      layer.drops[i]+=layer.speed*speedBoost;
+    }
+  });
+
+  drawWalker();
+}
+
+setInterval(drawMatrix,22);
+
+// Canvas boyutlarını window resize ile ayarla
+window.addEventListener("resize",()=>{
+  mCanvas.width = innerWidth;
+  mCanvas.height= innerHeight;
+  flashShock.width = innerWidth;
+  flashShock.height= innerHeight;
+  spiralCanvas.width= innerWidth;
+  spiralCanvas.height= innerHeight;
+  wCanvas.width= innerWidth;
+  wCanvas.height= innerHeight*0.28;
+});
+
+// başta boyutları ayarla
+flashShock.width=innerWidth;
+flashShock.height=innerHeight;
+spiralCanvas.width=innerWidth;
+spiralCanvas.height=innerHeight;
+
+// ========== TERMINAL ==========
+if(document.getElementById("cmd")){
+  cmd.addEventListener("keydown",e=>{
+    if(e.key==="Enter"){
+      const v = cmd.value.trim();
+      if(!v)return;
+      terminal.innerHTML += "\n> "+v;
+      if(v==="ddos")   terminal.innerHTML+="\n[⚠] DDoS trafiği simüle edildi.";
+      if(v==="sql")    terminal.innerHTML+="\n[🔍] SQL injection taraması başlatıldı.";
+      if(v==="bruteforce") terminal.innerHTML+="\n[💀] BruteForce denemesi simüle ediliyor.";
+      terminal.scrollTop=999999;
+      cmd.value="";
+    }
+  });
+}
+
+// ========== LOG ==========
+setInterval(()=>{
+  logBox.textContent += "\n[LOG] Paket: "+(Math.random()*999|0);
+  logBox.scrollTop=999999;
+},900);
+
+// ========== MAP ==========
+if(document.getElementById("mapCanvas")){
+  const mctx = mapCanvas.getContext("2d");
+  setInterval(()=>{
+    mctx.fillStyle="#00ff00";
+    mctx.beginPath();
+    mctx.arc(Math.random()*600,Math.random()*350,3,0,Math.PI*2);
+    mctx.fill();
+  },500);
+}
+
+// ========== GLOBAL ==========
+if(document.getElementById("worldMap")){
+  const gctx = worldMap.getContext("2d");
+  setInterval(()=>{
+    let x1=Math.random()*650,y1=Math.random()*420,x2=Math.random()*650,y2=Math.random()*420;
+    gctx.strokeStyle="#0f0";
+    gctx.beginPath();gctx.moveTo(x1,y1);gctx.lineTo(x2,y2);gctx.stroke();
+    globalLog.textContent += ⚠ ${x1|0} → ${x2|0}\n;
+    globalLog.scrollTop=999999;
+  },750);
+}
+
+// ========== IP SCAN ==========
+if(document.getElementById("ip")){
+  ip.addEventListener("keydown",e=>{
+    if(e.key==="Enter"){
+      scanOut.textContent =
+`[SCAN] ${ip.value}
+22/tcp   open   ssh
+80/tcp   open   http
+443/tcp  open   https
+3389/tcp closed  rdp
+[OK] Tarama tamamlandı.`;
+    }
+  });
+}
+
+// ========== AI ==========
+setInterval(()=>{
+  aiBox.textContent += "\n🧠 Sistem stabil, saldırı seviyesi düşük.";
+  aiBox.scrollTop=999999;
+},1000);
+</script>
+
+</body>
+</html>
